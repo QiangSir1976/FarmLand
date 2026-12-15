@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+FarmLandSim/cache/
+FarmLandSim/output/
+FarmLandSim/scenes/*.usd
+.env
+.env.*

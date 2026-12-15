@@ -1,0 +1,450 @@
+{
+  "name": "仿真小麦农场",
+  "synthetic": true,
+  "purpose": "供 NVIDIA Isaac Sim 6.2 搭建农机智能驾驶仿真农场。几何在场外投到锚点，再写入 USD。",
+  "anchor": {
+    "latitude_deg": 33.9682,
+    "longitude_deg": 113.7124,
+    "orthometric_height_m": 64.0,
+    "local_x_m": 0.0,
+    "local_y_m": 0.0,
+    "ground_z_m": 0.0,
+    "region": "河南省许昌市西南麦区（设计位置，不是实测地块）",
+    "spawn": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "ground_z_m": 0.0,
+      "note": "锚点在 y=0 麦垄中心、河西侧。周围 40 m 无树，80 m 无池塘。底盘原点放在轮子刚好着地的高度。"
+    }
+  },
+  "crs": {
+    "name": "WGS84 local transverse mercator",
+    "proj4": "+proj=tmerc +lat_0=33.9682 +lon_0=113.7124 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs +type=crs",
+    "axes": "X east, Y north, Z up, metre",
+    "note": "投影原点就是锚点，坐标已经是减去锚点之后的米。USD 用这套坐标，不要再减一次。",
+    "gnss": "经纬度由本投影反算；高程 alt = 64 + z_local。RTK 报文用这组值加噪声，不要把舞台真值直接交给算法。"
+  },
+  "extent_m": {
+    "min_x": -500.0,
+    "max_x": 500.0,
+    "min_y": -400.0,
+    "max_y": 400.0
+  },
+  "corners_wgs84": {
+    "center": {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "longitude_deg": 113.7124,
+      "latitude_deg": 33.9682
+    },
+    "southwest": {
+      "x_m": -500.0,
+      "y_m": -400.0,
+      "longitude_deg": 113.70699009697331,
+      "latitude_deg": 33.96459373628262
+    },
+    "southeast": {
+      "x_m": 500.0,
+      "y_m": -400.0,
+      "longitude_deg": 113.71780990302669,
+      "latitude_deg": 33.96459373628262
+    },
+    "northwest": {
+      "x_m": -500.0,
+      "y_m": 400.0,
+      "longitude_deg": 113.706989640288,
+      "latitude_deg": 33.97180602378409
+    },
+    "northeast": {
+      "x_m": 500.0,
+      "y_m": 400.0,
+      "longitude_deg": 113.717810359712,
+      "latitude_deg": 33.97180602378409
+    }
+  },
+  "field": {
+    "width_m": 1000.0,
+    "height_m": 800.0,
+    "area_ha": 80.0,
+    "area_mu": 1200.0,
+    "headland_m": 16.0,
+    "north_margin_m": 8.0,
+    "road": "南边界向内 8 m 土路，在河道处断开，没有桥"
+  },
+  "terrain": {
+    "min_m": -6.04,
+    "max_m": 0.3,
+    "range_m": 6.34,
+    "anchor_z_m": 0.0,
+    "slope_p95_deg": 2.48,
+    "slope_max_deg": 6.84,
+    "open_field_slope_p95_deg": 2.2,
+    "open_field_slope_max_deg": 3.41,
+    "cell_m": 1.0,
+    "cols": 1001,
+    "rows": 801,
+    "registration": "节点。col 0 在 x=-500，row 0 在 y=400，锚点节点 col=500, row=400。",
+    "file": "dem.tif",
+    "collision": "用三角网，不要用凸包。网格盖住整块田，含田头和土路。"
+  },
+  "soil_texture": {
+    "file_png": "soil_texture.png",
+    "file_tif": "soil_texture.tif",
+    "pixel_m": 0.25,
+    "width_px": 4000,
+    "height_px": 3200,
+    "extent_m": {
+      "min_x": -500.0,
+      "max_x": 500.0,
+      "min_y": -400.0,
+      "max_y": 400.0
+    },
+    "image_row_0": "north",
+    "uv": "u=(x+500)/1000，v=(y+400)/800。左下 (0,0) 是西南角，右上 (1,1) 是东北角。",
+    "material": "黄土状旱地土壤。麦垄位置只有浅色垄沟，麦株不要画进贴图。粗糙度宜高。"
+  },
+  "wheat": {
+    "stage": "preharvest",
+    "stage_zh": "即将收割",
+    "row_spacing_m": 2.0,
+    "row_direction": "east-west",
+    "row_count": 391,
+    "segment_count": 923,
+    "plant_height_m": 0.9,
+    "stem": "秸秆色",
+    "ear": "金黄",
+    "length_min_m": 8.08,
+    "length_median_m": 366.97,
+    "length_max_m": 639.74,
+    "total_length_m": 361949.1,
+    "crop_area_ha": 72.58,
+    "geometry": "沿 wheat_rows 放连续秆穗，树冠和水体处已经断开。叶子不要加碰撞。"
+  },
+  "river": {
+    "name": "穿田河",
+    "flow": "由北向南",
+    "water_width_m": 19.59,
+    "thalweg_depth_below_bank_m": 1.55,
+    "water_depth_m": 0.6,
+    "bare_bank_m": 5.0,
+    "centerline_z": "水面高程，相对锚点",
+    "note": "等宽水面按平地水位线确定。两岸有横坡时，水边会和多边形差一两米。岸坡在 DEM 里，用碰撞；水面可以只显示。"
+  },
+  "ponds": [
+    {
+      "name": "一号塘",
+      "area_m2": 2116.3,
+      "water_z_m": -4.447,
+      "bed_z_m": -4.997,
+      "water_depth_m": 0.55,
+      "center_m": [
+        -190.0,
+        -13.0
+      ]
+    },
+    {
+      "name": "二号塘",
+      "area_m2": 2116.3,
+      "water_z_m": -5.383,
+      "bed_z_m": -5.932,
+      "water_depth_m": 0.549,
+      "center_m": [
+        367.0,
+        -25.0
+      ]
+    },
+    {
+      "name": "三号塘",
+      "area_m2": 1209.3,
+      "water_z_m": -4.675,
+      "bed_z_m": -5.224,
+      "water_depth_m": 0.549,
+      "center_m": [
+        -24.0,
+        230.0
+      ]
+    }
+  ],
+  "trees": {
+    "count": 20,
+    "by_role": {
+      "riparian": 8,
+      "boundary": 4,
+      "headland": 2,
+      "interior": 6
+    },
+    "collision": "树干圆柱用 trunk_d 和 trunk_h，树冠只显示。"
+  },
+  "layers": [
+    {
+      "file": "field_boundary",
+      "geometry": "polygon",
+      "what": "田块边界"
+    },
+    {
+      "file": "headland",
+      "geometry": "polygon",
+      "what": "东西田头转弯空地"
+    },
+    {
+      "file": "field_road",
+      "geometry": "polygon",
+      "what": "南侧土路"
+    },
+    {
+      "file": "river",
+      "geometry": "polygon",
+      "what": "水面"
+    },
+    {
+      "file": "river_centerline",
+      "geometry": "polylineZ",
+      "what": "河流中心线，Z 为水面高程"
+    },
+    {
+      "file": "ponds",
+      "geometry": "polygon",
+      "what": "池塘"
+    },
+    {
+      "file": "trees",
+      "geometry": "point",
+      "what": "树木"
+    },
+    {
+      "file": "crop_area",
+      "geometry": "polygon",
+      "what": "小麦种植范围"
+    },
+    {
+      "file": "wheat_rows",
+      "geometry": "polyline",
+      "what": "麦垄中线"
+    },
+    {
+      "file": "dem.tif",
+      "geometry": "raster",
+      "what": "地面高程"
+    },
+    {
+      "file": "soil_texture.tif",
+      "geometry": "raster",
+      "what": "土壤纹理（带坐标）"
+    },
+    {
+      "file": "soil_texture.png",
+      "geometry": "raster",
+      "what": "土壤纹理（给 UsdUVTexture）"
+    }
+  ],
+  "files": [
+    {
+      "name": "crop_area.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "crop_area.dbf",
+      "bytes": 264
+    },
+    {
+      "name": "crop_area.prj",
+      "bytes": 386
+    },
+    {
+      "name": "crop_area.shp",
+      "bytes": 49960
+    },
+    {
+      "name": "crop_area.shx",
+      "bytes": 116
+    },
+    {
+      "name": "dem.tif",
+      "bytes": 1763468
+    },
+    {
+      "name": "farm_metadata.json",
+      "bytes": 10028
+    },
+    {
+      "name": "field_boundary.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "field_boundary.dbf",
+      "bytes": 309
+    },
+    {
+      "name": "field_boundary.prj",
+      "bytes": 386
+    },
+    {
+      "name": "field_boundary.shp",
+      "bytes": 236
+    },
+    {
+      "name": "field_boundary.shx",
+      "bytes": 108
+    },
+    {
+      "name": "field_road.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "field_road.dbf",
+      "bytes": 252
+    },
+    {
+      "name": "field_road.prj",
+      "bytes": 386
+    },
+    {
+      "name": "field_road.shp",
+      "bytes": 996
+    },
+    {
+      "name": "field_road.shx",
+      "bytes": 116
+    },
+    {
+      "name": "headland.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "headland.dbf",
+      "bytes": 196
+    },
+    {
+      "name": "headland.prj",
+      "bytes": 386
+    },
+    {
+      "name": "headland.shp",
+      "bytes": 372
+    },
+    {
+      "name": "headland.shx",
+      "bytes": 116
+    },
+    {
+      "name": "overview.png",
+      "bytes": 4023465
+    },
+    {
+      "name": "ponds.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "ponds.dbf",
+      "bytes": 459
+    },
+    {
+      "name": "ponds.prj",
+      "bytes": 386
+    },
+    {
+      "name": "ponds.shp",
+      "bytes": 3772
+    },
+    {
+      "name": "ponds.shx",
+      "bytes": 124
+    },
+    {
+      "name": "river.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "river.dbf",
+      "bytes": 211
+    },
+    {
+      "name": "river.prj",
+      "bytes": 386
+    },
+    {
+      "name": "river.shp",
+      "bytes": 37084
+    },
+    {
+      "name": "river.shx",
+      "bytes": 108
+    },
+    {
+      "name": "river_centerline.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "river_centerline.dbf",
+      "bytes": 171
+    },
+    {
+      "name": "river_centerline.prj",
+      "bytes": 386
+    },
+    {
+      "name": "river_centerline.shp",
+      "bytes": 5340
+    },
+    {
+      "name": "river_centerline.shx",
+      "bytes": 108
+    },
+    {
+      "name": "soil_texture.pgw",
+      "bytes": 90
+    },
+    {
+      "name": "soil_texture.png",
+      "bytes": 19985182
+    },
+    {
+      "name": "soil_texture.png.aux.xml",
+      "bytes": 1247
+    },
+    {
+      "name": "soil_texture.tif",
+      "bytes": 18942879
+    },
+    {
+      "name": "trees.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "trees.dbf",
+      "bytes": 2030
+    },
+    {
+      "name": "trees.prj",
+      "bytes": 386
+    },
+    {
+      "name": "trees.shp",
+      "bytes": 660
+    },
+    {
+      "name": "trees.shx",
+      "bytes": 260
+    },
+    {
+      "name": "wheat_rows.cpg",
+      "bytes": 5
+    },
+    {
+      "name": "wheat_rows.dbf",
+      "bytes": 76931
+    },
+    {
+      "name": "wheat_rows.prj",
+      "bytes": 386
+    },
+    {
+      "name": "wheat_rows.shp",
+      "bytes": 81324
+    },
+    {
+      "name": "wheat_rows.shx",
+      "bytes": 7484
+    }
+  ]
+}
