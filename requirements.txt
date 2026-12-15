@@ -1,0 +1,7 @@
+numpy==2.5.3
+Pillow==13.0.0
+rasterio==1.5.2
+pyproj==3.6.1
+shapely==2.0.4
+scipy==1.18.1
+pyshp==3.2.0

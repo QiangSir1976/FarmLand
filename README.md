@@ -1,0 +1,106 @@
+# FarmLand
+
+面向 NVIDIA Isaac Sim 6.2.0 的农田收割仿真案例。一块 1000 m × 800 m 的麦田由 GIS 导入舞台，拖拉机挂接割台，从西边地头起步，沿垄收割，绕过树冠，在河边或地头掉头后继续作业。
+
+拖拉机、割台、小麦和树木都在舞台里直接生成，不依赖外部资产库。
+
+## 效果
+
+拖拉机向西行驶，从国槐树冠南侧绕过，割过的垄留下短茬，相邻垄的小麦仍立着。
+
+![拖拉机绕开树冠，沿当前垄继续收割](docs/images/harvest.png)
+
+下图是同一块田的平面总览。高程晕渲放大了 2.5 倍，只为看清起伏；`dem.tif` 本身不夸大。仿真里的河流和池塘为蓝绿色，小麦为亮黄色，地面贴的是土壤纹理，不是这张示意图的配色。
+
+![1000 m × 800 m 麦田平面总览](docs/images/field_overview.png)
+
+## 场景
+
+| 项 | 内容 |
+| --- | --- |
+| 田块 | 1000 m × 800 m，长边东西向 |
+| 坐标 | X 东、Y 北、Z 上，米。原点在田块中心，地面高程为 0 |
+| 锚点 | 33.9682°N，113.7124°E，正常高 64.0 m（设计位置） |
+| 地形 | 平滑起伏。开阔地坡度大多在 3° 以内 |
+| 作物 | 即将收割的小麦，远近都是亮黄色 |
+| 地面 | 土壤纹理，0.25 m，4000 × 3200 |
+| 水体 | 一条南北向河流，三口池塘，水面为蓝绿色 |
+| 树木 | 20 棵，杨树和国槐 |
+| 农机 | 绿色拖拉机，黄色割台、拨禾轮和搅龙 |
+
+仿真使用的垄距按这台拖拉机确定，与 `GIS Data/wheat_rows.shp` 里的 2.0 m 源数据不是同一套间距。
+
+| 项 | 值 |
+| --- | --- |
+| 轮宽 | 0.32 m |
+| 左右轮距 | 1.64 m |
+| 垄顶宽度 | 与轮距相同，1.64 m |
+| 垄间净空 | 轮宽的 1.5 倍，0.48 m |
+| 垄距 | 2.12 m |
+| 作业垄 | y = 2.12、4.24、6.36、8.48 m |
+| 作业范围 | x = −476 m 至河边 x = 126 m |
+| 收割速度 | 3.6 m/s |
+
+作业垄西边从地头起步，向东收到河边掉头，向西收到地头掉头。途中的国槐在 (−265 m, 7.2 m)，树冠半径约 2.8 m。车体会横向让开树冠和挡路的池塘，回到原垄后继续收割，不在树前停车。
+
+GIS 图层、高程和属性的完整说明见 [GIS Data/GISData_ReadMe.md](GIS%20Data/GISData_ReadMe.md)。
+
+## 目录
+
+```text
+FarmLand/
+├── README.md
+├── requirements.txt
+├── generate_farm_gis.py      生成 GIS 矢量与影像
+├── docs/images/               效果图
+├── GIS Data/                  田块、高程、土壤、河塘、树木、麦垄
+└── FarmLandSim/
+    ├── run_farmlandsim.bat    烘网格并启动 Isaac Sim
+    ├── prepare_field.py       由 GIS 生成地面、水面和小麦网格
+    ├── wheat_bake.py
+    ├── farm_layout.py         轮距与垄距
+    ├── autopilot.py           绕树、绕塘和地头掉头
+    └── farmland_sim.py        舞台、农机和作业循环
+```
+
+`FarmLandSim/cache/` 与 `FarmLandSim/scenes/farmland_harvest.usd` 在第一次运行时写出。场景文件超过常见的单文件上限，因此不放进版本库。
+
+## 环境
+
+- Windows
+- NVIDIA Isaac Sim 6.2.0，使用完整体验 `isaacsim.exp.full.kit`
+- 系统 Python 3.12，只用于生成 GIS 和烘网格
+
+```bat
+pip install -r requirements.txt
+```
+
+Isaac Sim 自带的 Python 用来打开舞台，不要用它安装上面的依赖。
+
+## 运行
+
+把 `ISAACSIM_PYTHON` 指到 Isaac Sim 6.2.0 的 `python.bat`。未设置时，启动脚本会尝试本机的 `D:\is\_build\windows-x86_64\release\python.bat`。
+
+```bat
+set ISAACSIM_PYTHON=C:\path\to\isaac-sim\python.bat
+cd FarmLandSim
+run_farmlandsim.bat
+```
+
+窗口会一直运行到关闭。无界面跑一段并截图：
+
+```bat
+run_farmlandsim.bat --headless --seconds 60 --screenshot output\harvest.png
+```
+
+`--seconds 0` 在有窗口时表示一直运行。
+
+跟拍相机锁在车后上方。要自己转着看，把视口相机从 Chase 换成 Perspective：滚轮缩放，Alt+左键旋转，Alt+中键平移。
+
+GIS 数据已经附在 `GIS Data`。若要按同一规格重做这套矢量与影像：
+
+```bat
+python generate_farm_gis.py
+```
+
+该命令会覆盖 `GIS Data` 里的现有文件。
