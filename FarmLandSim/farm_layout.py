@@ -14,6 +14,8 @@ RIDGE_HEIGHT = 0.08
 RIDGE_SLOPE = 0.04
 WHEAT_HEIGHT = 1.02
 STUBBLE_HEIGHT = 0.14
+# 锚点高程仍是 0。其余高程按 DEM 的形状放大，河沟和坡地才看得出。
+RELIEF_GAIN = 4.0
 # 西侧麦田起步，绕过树冠和池塘，收到河边再掉头。
 WORK_KS = (1, 2, 3, 4)
 WORK_X0 = -476.0

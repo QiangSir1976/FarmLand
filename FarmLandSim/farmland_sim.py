@@ -367,69 +367,117 @@ def build_tractor(stage):
     return translate, orient
 
 
+def _limb(stage, path, radius, start, end, color):
+    """一段斜生的树枝。圆柱沿两端连线放置。"""
+    start = np.asarray(start, dtype=np.float64)
+    end = np.asarray(end, dtype=np.float64)
+    delta = end - start
+    length = float(np.linalg.norm(delta))
+    if length < 0.08:
+        return
+    mid = (start + end) * 0.5
+    quat = _quat_wxyz_from_look(-delta)
+    cylinder = UsdGeom.Cylinder.Define(stage, path)
+    cylinder.CreateRadiusAttr(float(radius))
+    cylinder.CreateHeightAttr(length)
+    cylinder.CreateAxisAttr("Z")
+    cylinder.CreateDisplayColorAttr([_v3f(color)])
+    xform = UsdGeom.Xformable(cylinder.GetPrim())
+    xform.AddTranslateOp().Set(Gf.Vec3d(float(mid[0]), float(mid[1]), float(mid[2])))
+    xform.AddOrientOp().Set(Gf.Quatf(*[float(v) for v in quat]))
+
+
 def build_trees(stage, data):
+    """按 GIS 的树高、胸径和树冠画。树干约占全高四成，主枝细于树干，叶子结在枝端。"""
     trees = data["trees"]
     ground = data["trees_z"]
-    for index, (tree, z) in enumerate(zip(trees, ground)):
+    bark = (0.36, 0.22, 0.12)
+    dark_bark = (0.26, 0.16, 0.09)
+    for index, (tree, ground_z) in enumerate(zip(trees, ground)):
         x, y, height, crown, trunk_d, trunk_h, poplar = [float(value) for value in tree]
-        z = float(z)
+        z = float(ground_z)
         path = f"/World/Trees/Tree_{index:02d}"
         UsdGeom.Xform.Define(stage, path)
-        bark = (0.40, 0.28, 0.16)
-        base_r = trunk_d * 0.5
-        _cylinder(stage, path + "/Root", base_r * 1.35, trunk_h * 0.22, "Z", [x, y, z + trunk_h * 0.11], bark)
-        _cylinder(stage, path + "/Trunk", base_r * 0.85, trunk_h * 0.78, "Z", [x, y, z + trunk_h * 0.52], bark)
+        rng = np.random.default_rng(index + 41)
+        breast = max(trunk_d * 0.5, 0.07)
+        clear = max(trunk_h, height * 0.28)
+        _cylinder(stage, path + "/Flare", breast * 1.45, clear * 0.12, "Z", [x, y, z + clear * 0.06], dark_bark)
+        _cylinder(stage, path + "/Bole", breast, clear * 0.62, "Z", [x, y, z + clear * 0.40], bark)
+        _cylinder(stage, path + "/Leader", breast * 0.58, clear * 0.34, "Z", [x, y, z + clear * 0.84], bark)
         if poplar > 0.5:
-            spire = max(height - trunk_h, crown)
-            _cone(
-                stage,
-                path + "/Spire",
-                crown * 0.55,
-                spire,
-                [x, y, z + trunk_h * 0.85 + spire * 0.45],
-                (0.16, 0.42, 0.14),
-            )
-            _sphere(
-                stage,
-                path + "/FoliageA",
-                crown * 0.72,
-                [x, y, z + trunk_h * 0.95],
-                (0.20, 0.48, 0.16),
-                (0.72, 0.72, 1.35),
-            )
-            _sphere(
-                stage,
-                path + "/FoliageB",
-                crown * 0.48,
-                [x, y + crown * 0.08, z + trunk_h + crown * 0.85],
-                (0.24, 0.55, 0.18),
-                (0.6, 0.6, 1.2),
-            )
+            _poplar(stage, path, rng, x, y, z, height, crown, clear, breast, bark)
         else:
-            _sphere(stage, path + "/Crown", crown * 0.82, [x, y, z + trunk_h + crown * 0.35], (0.42, 0.52, 0.16))
+            _sophora(stage, path, rng, x, y, z, height, crown, clear, breast, bark)
+
+
+def _poplar(stage, path, rng, x, y, z, height, crown, clear, breast, bark):
+    """窄塔形树冠，短枝贴着树干向上，不横生出冠外。"""
+    leaf = ((0.16, 0.42, 0.14), (0.22, 0.50, 0.17), (0.13, 0.36, 0.12))
+    crown_h = max(height - clear, crown * 1.4)
+    base = z + clear * 0.90
+    for layer, (frac, width, stretch) in enumerate(
+        ((0.10, 0.38, 1.45), (0.30, 0.55, 1.55), (0.50, 0.48, 1.5), (0.70, 0.32, 1.4), (0.88, 0.16, 1.65))
+    ):
+        _sphere(
+            stage,
+            path + f"/Crown{layer}",
+            crown * width,
+            [x, y, base + crown_h * frac],
+            leaf[layer % 3],
+            (0.62, 0.62, stretch),
+        )
+    _cone(stage, path + "/Tip", crown * 0.14, crown_h * 0.22, [x, y, base + crown_h * 0.96], leaf[2])
+    for arm in range(8):
+        angle = arm * math.tau / 8.0 + float(rng.uniform(-0.12, 0.12))
+        length = crown * float(rng.uniform(0.28, 0.42))
+        start = np.array([x, y, base + crown_h * float(rng.uniform(0.02, 0.28))])
+        end = start + np.array([math.cos(angle) * length * 0.42, math.sin(angle) * length * 0.42, length * 0.9])
+        _limb(stage, path + f"/Limb{arm}", breast * 0.16, start, end, bark)
+
+
+def _sophora(stage, path, rng, x, y, z, height, crown, clear, breast, bark):
+    """主枝撑起圆冠，细枝伸出，小叶簇落在树冠外缘。"""
+    leaf = ((0.34, 0.50, 0.15), (0.42, 0.56, 0.17), (0.28, 0.44, 0.13), (0.48, 0.60, 0.20))
+    crown_h = max(height - clear, crown * 1.15)
+    center_z = z + clear + crown_h * 0.42
+    _sphere(
+        stage,
+        path + "/Canopy",
+        crown * 0.34,
+        [x, y, center_z],
+        (0.26, 0.40, 0.12),
+        (1.0, 1.0, 0.72),
+    )
+    clump = 0
+    for arm in range(6):
+        angle = arm * math.tau / 6.0 + float(rng.uniform(-0.18, 0.18))
+        start = np.array([x, y, z + clear * 0.92])
+        end = np.array(
+            [
+                x + math.cos(angle) * crown * 0.58,
+                y + math.sin(angle) * crown * 0.58,
+                center_z + float(rng.uniform(-0.12, 0.18)) * crown,
+            ]
+        )
+        _limb(stage, path + f"/Limb{arm}", breast * 0.22, start, end, bark)
+        for side in (-1.0, 1.0):
+            twig = end + np.array(
+                [
+                    math.cos(angle + side * 0.55) * crown * 0.30,
+                    math.sin(angle + side * 0.55) * crown * 0.30,
+                    crown * float(rng.uniform(0.04, 0.16)),
+                ]
+            )
+            _limb(stage, path + f"/Twig{clump}", breast * 0.09, end, twig, bark)
             _sphere(
                 stage,
-                path + "/CrownL",
-                crown * 0.55,
-                [x - crown * 0.45, y + crown * 0.15, z + trunk_h + crown * 0.15],
-                (0.36, 0.48, 0.14),
+                path + f"/Leaf{clump}",
+                crown * 0.18,
+                twig,
+                leaf[clump % 4],
+                (1.0, 0.9, 0.7),
             )
-            _sphere(
-                stage,
-                path + "/CrownR",
-                crown * 0.48,
-                [x + crown * 0.38, y - crown * 0.22, z + trunk_h + crown * 0.45],
-                (0.48, 0.56, 0.18),
-            )
-            _cylinder(
-                stage,
-                path + "/Branch",
-                base_r * 0.35,
-                crown * 0.7,
-                "X",
-                [x + crown * 0.15, y, z + trunk_h * 0.82],
-                bark,
-            )
+            clump += 1
 
 
 def _sample(dem, x, y):
@@ -639,12 +687,12 @@ def build_scene(data):
     sun.CreateIntensityAttr(3500.0)
     sun.CreateColorAttr(Gf.Vec3f(1.0, 0.95, 0.86))
     sun.CreateAngleAttr(0.53)
-    sun_quat = _quat_wxyz_from_look(np.array([-0.55, -0.25, -1.0]))
+    sun_quat = _quat_wxyz_from_look(np.array([-0.82, -0.28, -0.46]))
     sun_xf = UsdGeom.Xformable(sun.GetPrim())
     sun_orient = sun_xf.AddOrientOp()
     sun_orient.Set(Gf.Quatf(*[float(v) for v in sun_quat]))
     sky = UsdLux.DomeLight.Define(stage, "/World/Lights/Sky")
-    sky.CreateIntensityAttr(900.0)
+    sky.CreateIntensityAttr(620.0)
     sky.CreateColorAttr(Gf.Vec3f(0.62, 0.76, 0.95))
 
     print("[FarmLandSim] terrain", flush=True)
@@ -871,15 +919,19 @@ def _place(state):
     _cut_wheat(state)
 
 
-def _aim_chase():
+def _aim_camera(path):
     try:
         import omni.kit.viewport.utility as viewport_utils
 
         viewport = viewport_utils.get_active_viewport()
         if viewport is not None:
-            viewport.camera_path = "/World/Cameras/Chase"
+            viewport.camera_path = path
     except Exception as exc:
         print(f"[FarmLandSim] viewport camera: {exc}", flush=True)
+
+
+def _aim_chase():
+    _aim_camera("/World/Cameras/Chase")
 
 
 def _capture(path: Path) -> None:

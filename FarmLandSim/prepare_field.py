@@ -12,6 +12,7 @@ import numpy as np
 import rasterio
 import shapefile
 
+from farm_layout import RELIEF_GAIN
 from wheat_bake import bake
 
 ROOT = Path(__file__).resolve().parent
@@ -120,8 +121,8 @@ def read_river():
         normal = normal / norm if norm > 1e-6 else np.array([1.0, 0.0])
         left[i, 0:2] = pts[i, 0:2] + normal * half
         right[i, 0:2] = pts[i, 0:2] - normal * half
-        left[i, 2] = pts[i, 2] + 0.06
-        right[i, 2] = pts[i, 2] + 0.06
+        left[i, 2] = pts[i, 2] * RELIEF_GAIN + 0.06
+        right[i, 2] = pts[i, 2] * RELIEF_GAIN + 0.06
     n = len(pts)
     verts = np.empty((n * 2, 3), dtype=np.float32)
     verts[0::2] = left
@@ -143,7 +144,7 @@ def read_ponds(sample):
     parts = []
     for shp, rec in zip(reader.shapes(), reader.records()):
         ring = np.array(shp.points[:-1], dtype=np.float64)
-        z = float(rec["water_z"]) + 0.05
+        z = float(rec["water_z"]) * RELIEF_GAIN + 0.05
         center = ring.mean(axis=0)
         verts = np.column_stack([ring[:, 0], ring[:, 1], np.full(len(ring), z)]).astype(np.float32)
         center_v = np.array([[center[0], center[1], z]], dtype=np.float32)
@@ -170,7 +171,7 @@ def concat_triangles(parts):
 
 def main():
     CACHE.mkdir(parents=True, exist_ok=True)
-    dem = load_dem()
+    dem = load_dem() * np.float32(RELIEF_GAIN)
     sample = sampler(dem)
     terrain_pts, terrain_idx, terrain_uv, terrain_nrm = terrain_mesh(dem)
     wheat = bake(sample, CACHE)
